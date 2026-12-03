@@ -1,0 +1,25 @@
+{
+  "current_window": [
+    "rx_packets",
+    "rx_ip_bytes",
+    "mean_ip_packet_bytes",
+    "mean_iat_s",
+    "std_iat_s",
+    "max_iat_s",
+    "iat_available"
+  ],
+  "current_plus_history": [
+    "rx_packets",
+    "rx_ip_bytes",
+    "mean_ip_packet_bytes",
+    "mean_iat_s",
+    "std_iat_s",
+    "max_iat_s",
+    "iat_available",
+    "rx_packets_lag1",
+    "rx_packets_lag2",
+    "rx_packets_lag3",
+    "rx_packets_prev3_mean",
+    "history_windows_available"
+  ]
+}

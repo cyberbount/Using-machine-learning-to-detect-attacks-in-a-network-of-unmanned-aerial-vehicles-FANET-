@@ -1,0 +1,22 @@
+{
+  "train_runs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "validation_runs": [
+    7,
+    8
+  ],
+  "test_runs": [
+    9,
+    10
+  ],
+  "grouping": "All scenarios and sources of one run stay together",
+  "window_seconds": 1,
+  "observation_start_s": 5,
+  "observation_end_s": 25
+}

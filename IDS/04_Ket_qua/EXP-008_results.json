@@ -1,0 +1,610 @@
+{
+  "meta": {
+    "input_csv_sha256": "d50d339f68be7b23f0bf089dd438b20a1835c13182d8641220538121440164d0",
+    "input_rows": 122171,
+    "input_cols": 23,
+    "alpha_pdt_frozen": 4.6e-05,
+    "c_grid": [
+      1,
+      10,
+      50,
+      100,
+      200
+    ],
+    "confirmation_seed": 2026,
+    "pre_registered": "2026-11-11 — cấu hình chốt, không tinh chỉnh trên test",
+    "pipeline": {
+      "n_features": 16,
+      "columns": [
+        "FlowDuration/s",
+        "Port",
+        "TxPackets",
+        "RxPackets",
+        "LostPackets",
+        "TxBytes",
+        "RxBytes",
+        "TxPacketRate/s",
+        "MeanDelay/s",
+        "MeanJitter/s",
+        "Throughput/Kbps",
+        "MeanPacketSize",
+        "PacketDropRate",
+        "AverageHopCount",
+        "SrcAddr_freq",
+        "DstAddr_freq"
+      ],
+      "log1p": [
+        "TxPackets",
+        "RxPackets",
+        "LostPackets",
+        "TxBytes",
+        "RxBytes",
+        "TxPacketRate/s",
+        "MeanDelay/s",
+        "MeanJitter/s",
+        "Throughput/Kbps",
+        "AverageHopCount"
+      ]
+    },
+    "part_e_fix": "2026-11-11 — vá so sánh actual (0/1) sau lần chạy đầu ghi None"
+  },
+  "c_grid": [
+    {
+      "C": 1,
+      "val_macro_f1": 40.0079,
+      "fit_s": 29.3
+    },
+    {
+      "C": 10,
+      "val_macro_f1": 70.8437,
+      "fit_s": 21.9
+    },
+    {
+      "C": 50,
+      "val_macro_f1": 80.9637,
+      "fit_s": 16.0
+    },
+    {
+      "C": 100,
+      "val_macro_f1": 82.3368,
+      "fit_s": 14.0
+    },
+    {
+      "C": 200,
+      "val_macro_f1": 84.2616,
+      "fit_s": 12.4
+    }
+  ],
+  "c_star": {
+    "C": 200,
+    "val_macro_f1_pct": 84.2616,
+    "tie_break": "C nhỏ hơn khi hòa"
+  },
+  "part_a_seed42": [
+    {
+      "model": "Logistic Regression",
+      "accuracy_pct": 88.7457,
+      "macro_f1_pct": 89.1506,
+      "FAR_pct": 5.8262,
+      "DR_pct": 98.7656,
+      "FP": 305,
+      "FN": 237,
+      "TP": 18963,
+      "TN": 4930,
+      "fit_s": 230.65,
+      "infer_s": 0.0,
+      "note": "lbfgs, max_iter=10000",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "KNN",
+      "accuracy_pct": 91.3485,
+      "macro_f1_pct": 91.7982,
+      "FAR_pct": 3.6103,
+      "DR_pct": 98.4115,
+      "FP": 189,
+      "FN": 305,
+      "TP": 18895,
+      "TN": 5046,
+      "fit_s": 0.02,
+      "infer_s": 4.63,
+      "note": "mặc định k=5",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "SVM RBF",
+      "accuracy_pct": 84.3299,
+      "macro_f1_pct": 84.5533,
+      "FAR_pct": 8.5005,
+      "DR_pct": 96.625,
+      "FP": 445,
+      "FN": 648,
+      "TP": 18552,
+      "TN": 4790,
+      "fit_s": 3.0,
+      "infer_s": 15.93,
+      "note": "C*=200 dò val, sub 15k",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "Decision Tree (đầy đủ)",
+      "accuracy_pct": 94.913,
+      "macro_f1_pct": 95.2035,
+      "FAR_pct": 1.2607,
+      "DR_pct": 99.724,
+      "FP": 66,
+      "FN": 53,
+      "TP": 19147,
+      "TN": 5169,
+      "fit_s": 0.89,
+      "infer_s": 0.01,
+      "note": "gini, không giới hạn",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "PDT (ccp_alpha=4.6e-5)",
+      "accuracy_pct": 95.7806,
+      "macro_f1_pct": 96.0078,
+      "FAR_pct": 0.5922,
+      "DR_pct": 99.6562,
+      "FP": 31,
+      "FN": 66,
+      "TP": 19134,
+      "TN": 5204,
+      "fit_s": 0.89,
+      "infer_s": 0.0,
+      "note": "α* khóa EXP-007",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "Random Forest n100",
+      "accuracy_pct": 96.1408,
+      "macro_f1_pct": 96.3756,
+      "FAR_pct": 0.7068,
+      "DR_pct": 99.7917,
+      "FP": 37,
+      "FN": 40,
+      "TP": 19160,
+      "TN": 5198,
+      "fit_s": 4.16,
+      "infer_s": 0.08,
+      "note": "mặc định",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "XGBoost",
+      "accuracy_pct": 96.4395,
+      "macro_f1_pct": 96.6551,
+      "FAR_pct": 0.382,
+      "DR_pct": 99.8073,
+      "FP": 20,
+      "FN": 37,
+      "TP": 19163,
+      "TN": 5215,
+      "fit_s": 3.71,
+      "infer_s": 0.07,
+      "note": "cấu hình chốt",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    },
+    {
+      "model": "LightGBM",
+      "accuracy_pct": 96.4477,
+      "macro_f1_pct": 96.6629,
+      "FAR_pct": 0.3247,
+      "DR_pct": 99.8333,
+      "FP": 17,
+      "FN": 32,
+      "TP": 19168,
+      "TN": 5218,
+      "fit_s": 2.18,
+      "infer_s": 0.16,
+      "note": "cấu hình chốt",
+      "label_encoder_classes": [
+        "Blackhole Attack",
+        "Flooding Attack",
+        "Normal Traffic",
+        "Sybil Attack",
+        "Wormhole Attack"
+      ]
+    }
+  ],
+  "part_b_coldstart": {
+    "rows": [
+      {
+        "model": "Logistic Regression",
+        "accuracy_pct": 86.076,
+        "macro_f1_pct": 76.9628,
+        "FAR_pct": 10.8685,
+        "DR_pct": 99.3223,
+        "FP": 458,
+        "FN": 105,
+        "TP": 15388,
+        "TN": 3756,
+        "fit_s": 219.36,
+        "infer_s": 0.01,
+        "note": "lbfgs, max_iter=10000"
+      },
+      {
+        "model": "KNN",
+        "accuracy_pct": 77.2771,
+        "macro_f1_pct": 75.1923,
+        "FAR_pct": 15.6146,
+        "DR_pct": 99.1222,
+        "FP": 658,
+        "FN": 136,
+        "TP": 15357,
+        "TN": 3556,
+        "fit_s": 0.03,
+        "infer_s": 2.7,
+        "note": "mặc định k=5"
+      },
+      {
+        "model": "SVM RBF",
+        "accuracy_pct": 79.3474,
+        "macro_f1_pct": 67.1387,
+        "FAR_pct": 15.4248,
+        "DR_pct": 96.1854,
+        "FP": 650,
+        "FN": 591,
+        "TP": 14902,
+        "TN": 3564,
+        "fit_s": 3.89,
+        "infer_s": 14.13,
+        "note": "C*=200 dò val, sub 15k"
+      },
+      {
+        "model": "Decision Tree (đầy đủ)",
+        "accuracy_pct": 88.9481,
+        "macro_f1_pct": 77.5758,
+        "FAR_pct": 9.1837,
+        "DR_pct": 99.9742,
+        "FP": 387,
+        "FN": 4,
+        "TP": 15489,
+        "TN": 3827,
+        "fit_s": 0.88,
+        "infer_s": 0.0,
+        "note": "gini, không giới hạn"
+      },
+      {
+        "model": "PDT (ccp_alpha=4.6e-5)",
+        "accuracy_pct": 89.6382,
+        "macro_f1_pct": 78.5722,
+        "FAR_pct": 9.2786,
+        "DR_pct": 99.9871,
+        "FP": 391,
+        "FN": 2,
+        "TP": 15491,
+        "TN": 3823,
+        "fit_s": 0.86,
+        "infer_s": 0.0,
+        "note": "α* khóa EXP-007"
+      },
+      {
+        "model": "Random Forest n100",
+        "accuracy_pct": 89.1358,
+        "macro_f1_pct": 89.3769,
+        "FAR_pct": 8.9226,
+        "DR_pct": 99.9871,
+        "FP": 376,
+        "FN": 2,
+        "TP": 15491,
+        "TN": 3838,
+        "fit_s": 3.57,
+        "infer_s": 0.06,
+        "note": "mặc định"
+      },
+      {
+        "model": "XGBoost",
+        "accuracy_pct": 91.1351,
+        "macro_f1_pct": 90.8737,
+        "FAR_pct": 8.9701,
+        "DR_pct": 99.9935,
+        "FP": 378,
+        "FN": 1,
+        "TP": 15492,
+        "TN": 3836,
+        "fit_s": 3.04,
+        "infer_s": 0.05,
+        "note": "cấu hình chốt"
+      },
+      {
+        "model": "LightGBM",
+        "accuracy_pct": 90.4298,
+        "macro_f1_pct": 89.2898,
+        "FAR_pct": 9.0176,
+        "DR_pct": 100.0,
+        "FP": 380,
+        "FN": 0,
+        "TP": 15493,
+        "TN": 3834,
+        "fit_s": 2.06,
+        "infer_s": 0.14,
+        "note": "cấu hình chốt"
+      }
+    ],
+    "train_rows": 102464,
+    "test_rows": 19707,
+    "train_label_dist": {
+      "Normal Traffic": 21958,
+      "Blackhole Attack": 21444,
+      "Wormhole Attack": 20959,
+      "Flooding Attack": 19356,
+      "Sybil Attack": 18747
+    },
+    "test_label_dist": {
+      "Sybil Attack": 5330,
+      "Wormhole Attack": 5127,
+      "Blackhole Attack": 4666,
+      "Normal Traffic": 4214,
+      "Flooding Attack": 370
+    },
+    "note": "GroupShuffleSplit không stratified — phân bố lớp công bố; IP test không xuất hiện ở train (freq=0 theo thiết kế)"
+  },
+  "part_c_confirmation": {
+    "rows": [
+      {
+        "model": "Logistic Regression",
+        "accuracy_pct": 88.6147,
+        "macro_f1_pct": 89.0132,
+        "FAR_pct": 5.4632,
+        "DR_pct": 98.8229,
+        "FP": 286,
+        "FN": 226,
+        "TP": 18974,
+        "TN": 4949,
+        "fit_s": 254.26,
+        "infer_s": 0.0,
+        "note": "lbfgs, max_iter=10000"
+      },
+      {
+        "model": "KNN",
+        "accuracy_pct": 91.1029,
+        "macro_f1_pct": 91.5518,
+        "FAR_pct": 3.6294,
+        "DR_pct": 98.2031,
+        "FP": 190,
+        "FN": 345,
+        "TP": 18855,
+        "TN": 5045,
+        "fit_s": 0.02,
+        "infer_s": 2.96,
+        "note": "mặc định k=5"
+      },
+      {
+        "model": "SVM RBF",
+        "accuracy_pct": 84.1089,
+        "macro_f1_pct": 84.3017,
+        "FAR_pct": 8.5005,
+        "DR_pct": 96.75,
+        "FP": 445,
+        "FN": 624,
+        "TP": 18576,
+        "TN": 4790,
+        "fit_s": 3.47,
+        "infer_s": 20.22,
+        "note": "C*=200 dò val, sub 15k"
+      },
+      {
+        "model": "Decision Tree (đầy đủ)",
+        "accuracy_pct": 94.8639,
+        "macro_f1_pct": 95.1532,
+        "FAR_pct": 0.7641,
+        "DR_pct": 99.7188,
+        "FP": 40,
+        "FN": 54,
+        "TP": 19146,
+        "TN": 5195,
+        "fit_s": 1.24,
+        "infer_s": 0.01,
+        "note": "gini, không giới hạn"
+      },
+      {
+        "model": "PDT (ccp_alpha=4.6e-5)",
+        "accuracy_pct": 95.7315,
+        "macro_f1_pct": 95.9629,
+        "FAR_pct": 0.554,
+        "DR_pct": 99.7448,
+        "FP": 29,
+        "FN": 49,
+        "TP": 19151,
+        "TN": 5206,
+        "fit_s": 1.18,
+        "infer_s": 0.01,
+        "note": "α* khóa EXP-007"
+      },
+      {
+        "model": "Random Forest n100",
+        "accuracy_pct": 96.1531,
+        "macro_f1_pct": 96.3822,
+        "FAR_pct": 0.5731,
+        "DR_pct": 99.8281,
+        "FP": 30,
+        "FN": 33,
+        "TP": 19167,
+        "TN": 5205,
+        "fit_s": 5.3,
+        "infer_s": 0.12,
+        "note": "mặc định"
+      },
+      {
+        "model": "XGBoost",
+        "accuracy_pct": 96.3127,
+        "macro_f1_pct": 96.5352,
+        "FAR_pct": 0.382,
+        "DR_pct": 99.7969,
+        "FP": 20,
+        "FN": 39,
+        "TP": 19161,
+        "TN": 5215,
+        "fit_s": 4.35,
+        "infer_s": 0.06,
+        "note": "cấu hình chốt"
+      },
+      {
+        "model": "LightGBM",
+        "accuracy_pct": 96.1572,
+        "macro_f1_pct": 96.3889,
+        "FAR_pct": 0.4011,
+        "DR_pct": 99.776,
+        "FP": 21,
+        "FN": 43,
+        "TP": 19157,
+        "TN": 5214,
+        "fit_s": 2.67,
+        "infer_s": 0.2,
+        "note": "cấu hình chốt"
+      }
+    ],
+    "seed": 2026,
+    "protocol": "cấu hình khóa (C*, α* EXP-007), test chạm đúng một lần"
+  },
+  "part_d_latency": {
+    "rows": [
+      {
+        "model": "Logistic Regression",
+        "mean_us": 226.5,
+        "p50_us": 214.0,
+        "p95_us": 322.1,
+        "p99_us": 363.6
+      },
+      {
+        "model": "KNN",
+        "mean_us": 12523.3,
+        "p50_us": 9807.3,
+        "p95_us": 27606.5,
+        "p99_us": 49116.1
+      },
+      {
+        "model": "SVM RBF",
+        "mean_us": 1426.3,
+        "p50_us": 1070.4,
+        "p95_us": 3131.9,
+        "p99_us": 5134.9
+      },
+      {
+        "model": "Decision Tree (đầy đủ)",
+        "mean_us": 227.4,
+        "p50_us": 178.0,
+        "p95_us": 343.3,
+        "p99_us": 753.1
+      },
+      {
+        "model": "PDT (ccp_alpha=4.6e-5)",
+        "mean_us": 228.4,
+        "p50_us": 182.3,
+        "p95_us": 338.4,
+        "p99_us": 1000.0
+      },
+      {
+        "model": "Random Forest n100",
+        "mean_us": 35029.4,
+        "p50_us": 33583.5,
+        "p95_us": 46971.3,
+        "p99_us": 57078.5
+      },
+      {
+        "model": "XGBoost",
+        "mean_us": 1113.4,
+        "p50_us": 811.7,
+        "p95_us": 2798.7,
+        "p99_us": 5753.9
+      },
+      {
+        "model": "LightGBM",
+        "mean_us": 2185.1,
+        "p50_us": 1964.7,
+        "p95_us": 4525.7,
+        "p99_us": 6827.8
+      }
+    ],
+    "protocol": "batch-warm, 1.000 mẫu đơn, máy phát triển 12 nhân"
+  },
+  "part_e_ood": {
+    "rows": [
+      {
+        "tau": 0.3,
+        "FP": 32,
+        "TN": 2928,
+        "FN": 0,
+        "TP": 240,
+        "FAR_pct": 1.0811,
+        "DR_window_pct": 100.0,
+        "events_detected": "16/16"
+      },
+      {
+        "tau": 0.5,
+        "FP": 32,
+        "TN": 2928,
+        "FN": 0,
+        "TP": 240,
+        "FAR_pct": 1.0811,
+        "DR_window_pct": 100.0,
+        "events_detected": "16/16"
+      },
+      {
+        "tau": 0.7,
+        "FP": 32,
+        "TN": 2928,
+        "FN": 2,
+        "TP": 238,
+        "FAR_pct": 1.0811,
+        "DR_window_pct": 99.1667,
+        "events_detected": "16/16"
+      },
+      {
+        "tau": 0.9,
+        "FP": 14,
+        "TN": 2946,
+        "FN": 132,
+        "TP": 108,
+        "FAR_pct": 0.473,
+        "DR_window_pct": 45.0,
+        "events_detected": "16/16"
+      }
+    ],
+    "note": "mô hình nhị phân — OOD-rejection ≡ tinh chỉnh ngưỡng; OOD lớp 'không rõ' cần trục B >=3 lớp (sau dataset TCP SYN). Cột actual = 0/1 (đã vá so sánh)."
+  }
+}

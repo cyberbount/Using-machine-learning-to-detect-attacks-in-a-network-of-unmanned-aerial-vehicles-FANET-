@@ -1,0 +1,4 @@
+K,TP_alarm,FP_alarm,FP_burst,FAR_pct,events_detected,median_delay_s
+1,1165,174,160,1.1922,77/77,1.0
+2,1092,90,80,0.6166,77/77,2.0
+3,1019,6,0,0.0411,77/77,3.0

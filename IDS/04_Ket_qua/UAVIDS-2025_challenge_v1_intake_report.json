@@ -1,0 +1,115 @@
+{
+  "input_file": "data/UAVIDS-2025_challenge_v1.csv",
+  "mapping": {
+    "exact": [
+      "FlowID",
+      "FlowDuration/s",
+      "SrcAddr",
+      "SrcPort",
+      "DstAddr",
+      "DstPort",
+      "Protocol",
+      "TxPackets",
+      "RxPackets",
+      "LostPackets",
+      "TxBytes",
+      "RxBytes",
+      "TxPacketRate/s",
+      "RxPacketRate/s",
+      "TxByteRate/s",
+      "RxByteRate/s",
+      "MeanDelay/s",
+      "MeanJitter/s",
+      "Throughput/Kbps",
+      "MeanPacketSize",
+      "PacketDropRate",
+      "AverageHopCount",
+      "label"
+    ],
+    "aliased": [],
+    "missing": [],
+    "extra": []
+  },
+  "derived": [],
+  "coerce_errors": {},
+  "encoding": "utf-8-sig",
+  "input_sha256": "a5615c8e7356caf9a2ad75715819aa1965a97f396457ac0a0bbae9888a75f833",
+  "rows_raw": 122171,
+  "cols_raw": 23,
+  "is_train_file": false,
+  "gates": [
+    [
+      "Schema 13 cột primitives",
+      "PASS",
+      "13/13"
+    ],
+    [
+      "Missing values (13 cột bắt buộc)",
+      "PASS",
+      "0 ô"
+    ],
+    [
+      "Duplicate full-row",
+      "PASS",
+      "0 dòng"
+    ],
+    [
+      "FlowID duy nhất",
+      "PASS",
+      "0 trùng"
+    ],
+    [
+      "Invariant: PDR = Lost/Tx",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Invariant: TxRate = TxPk/Dur",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Invariant: Throughput = RxBytes*8/Dur/1000",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Invariant: RxPackets <= TxPackets",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Invariant: MPS trong [30,76]",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Invariant: Port 9 → MPS = 76",
+      "PASS",
+      "100.00% khớp"
+    ],
+    [
+      "Nhãn ⊆ 5 lớp UAVIDS",
+      "PASS",
+      "5 nhãn"
+    ],
+    [
+      "Anomaly: PDR > 1",
+      "INFO",
+      "71 dòng"
+    ],
+    [
+      "Anomaly: Duration <= 0",
+      "INFO",
+      "0 dòng"
+    ],
+    [
+      "Dòng bị loại do thiếu giá trị",
+      "INFO",
+      "0 / 122171"
+    ]
+  ],
+  "rows_normalized": 122171,
+  "label_ok": true,
+  "timestamp": "2026-11-12 08:25:36"
+}

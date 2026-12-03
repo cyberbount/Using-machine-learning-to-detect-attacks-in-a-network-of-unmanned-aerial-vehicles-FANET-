@@ -1,0 +1,7 @@
+Model A,Model B,A>B (b01),B>A (b10),χ²,p-value,Significant
+Random Forest,XGBoost,154,227,13.606,0.0002,✓ p<0.05
+Random Forest,LightGBM,142,217,15.253,0.0001,✓ p<0.05
+Random Forest,PDT,303,215,14.612,0.0001,✓ p<0.05
+XGBoost,LightGBM,120,122,0.004,0.9487,✗ n.s.
+XGBoost,PDT,340,179,49.326,0.0000,✓ p<0.05
+LightGBM,PDT,295,132,61.461,0.0000,✓ p<0.05

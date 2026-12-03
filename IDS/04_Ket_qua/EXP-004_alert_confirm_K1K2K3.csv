@@ -1,0 +1,7 @@
+K,variant,alarm_windows_total,TP_alarm_windows,FP_alarm_windows,FP_benign_burst,FP_background,FAR_pct,events_detected,mean_delay_s,min_delay_s,max_delay_s,preattack_alarms
+1,candidate_ml,272,240,32,32,0,1.0811,16/16,1.0,1,1,0
+1,excess_adaptive,81,49,32,32,0,1.0811,16/16,1.0,1,1,0
+2,candidate_ml,240,224,16,16,0,0.5405,16/16,2.0,2,2,0
+2,excess_adaptive,49,33,16,16,0,0.5405,16/16,2.0,2,2,0
+3,candidate_ml,208,208,0,0,0,0.0,16/16,3.0,3,3,0
+3,excess_adaptive,17,17,0,0,0,0.0,16/16,3.0,3,3,0

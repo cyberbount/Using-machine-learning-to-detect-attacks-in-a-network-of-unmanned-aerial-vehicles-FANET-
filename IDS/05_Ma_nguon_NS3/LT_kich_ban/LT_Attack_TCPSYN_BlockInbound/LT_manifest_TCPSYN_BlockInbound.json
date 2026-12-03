@@ -1,0 +1,30 @@
+{
+  "manifest_class": "TCP_SYN_Flooding",
+  "variant": "B-BlockInbound",
+  "variant_note": "Raw SYN IP-that + RateErrorModel rate=1.0 chan inbound attacker tu attackStart -> khong RST -> nua-mo TICH LUY. Nhan: Flooding Attack (DA DUYET). Run-id tu 11 (DA DUYET). Syntax PASS ns-3-dev 2026-11-07 (sau khi bo dong RanVar thua — loi compile that, da va).",
+  "executable": "LT_Attack_TCPSYN_BlockInbound.cc",
+  "executable_sha256": null,
+  "ns3_version_planned": "3.43 (LAPTOP-UPPFL624)",
+  "entries": [
+    {
+      "entry_id": "TCPSYN-BlockInbound-001",
+      "name": "LT_Attack_TCPSYN_BlockInbound_s42_r11",
+      "seed": 42,
+      "run": 11,
+      "attacker_id": 0,
+      "n_uavs": 5,
+      "attack_start_s": 10.0,
+      "syn_rate_pps": 500,
+      "syn_payload_bytes": 0,
+      "max_connections": 0,
+      "background_udp": true,
+      "label_mode": "phase",
+      "output_csv": "LT_Attack_TCPSYN_BlockInbound_s42_r11.csv",
+      "csv_sha256": null,
+      "trace_sha256": null,
+      "run_date": null,
+      "status": "planned"
+    }
+  ],
+  "fields_after_run": ["executable_sha256", "csv_sha256", "trace_sha256", "run_date", "status", "flow_count_tcp", "flow_count_udp", "half_open_evidence", "note"]
+}

@@ -1,0 +1,63 @@
+{
+  "variant_name": "UAVIDS-2025_challenge_v1",
+  "purpose": "Adversarial stress test: suppress ONE discriminative signature per class to measure which feature each model relies on.",
+  "source_csv": "F:\\NCKH_ICTU_2025\\Using-machine-learning-to-detect-attacks-in-a-network-of-unmanned-aerial-vehicles-FANET\\data\\UAVIDS-2025.csv",
+  "source_sha256": "d50d339f68be7b23f0bf089dd438b20a1835c13182d8641220538121440164d0",
+  "source_rows": 122171,
+  "output_csv": "F:\\NCKH_ICTU_2025\\Using-machine-learning-to-detect-attacks-in-a-network-of-unmanned-aerial-vehicles-FANET\\data\\UAVIDS-2025_challenge_v1.csv",
+  "output_sha256": "a5615c8e7356caf9a2ad75715819aa1965a97f396457ac0a0bbae9888a75f833",
+  "sidecar_csv": "F:\\NCKH_ICTU_2025\\Using-machine-learning-to-detect-attacks-in-a-network-of-unmanned-aerial-vehicles-FANET\\data\\UAVIDS-2025_challenge_v1_scenarios.csv",
+  "sidecar_sha256": "486c4e744a66075e14d6c1c093957e4e7b6cb22cc3650aaff391a904ee780d9f",
+  "seed": 2026,
+  "warp_fraction": 0.5,
+  "scenarios": {
+    "S0_control": {
+      "count": 73124,
+      "class": "untouched rows"
+    },
+    "S1_slow_flood": {
+      "count": 9863,
+      "class": "Flooding Attack",
+      "method": "FlowDuration x4.0; bytes/MPS/LostPct giữ nguyên; rate & throughput ÷4.0",
+      "suppressed_signature": "TxPacketRate/s, Throughput/Kbps (high-rate flood)"
+    },
+    "S2_partial_blackhole": {
+      "count": 13055,
+      "class": "Blackhole Attack",
+      "method": "LostPackets = round(TxPackets x 0.25); RxPackets tăng tương ứng",
+      "suppressed_signature": "PacketDropRate (high-drop blackhole)"
+    },
+    "S3_bulk_benign": {
+      "count": 13086,
+      "class": "Normal Traffic",
+      "method": "rate ≈10 pps, bytes ≈105KB, PDR=0.18 — benign mimics Flooding",
+      "suppressed_signature": "makes Normal look like Flooding (false-alarm probe)"
+    },
+    "S4_wormhole_lowlat": {
+      "count": 13043,
+      "class": "Wormhole Attack",
+      "method": "MeanDelay/Jitter x0.3",
+      "suppressed_signature": "MeanDelay/s, MeanJitter/s (high-delay tunnel)"
+    }
+  },
+  "sybil_reference": "Sybil Attack untouched — control reference class",
+  "physical_invariants_recomputed": true,
+  "invariants_checked": {
+    "TxBytes = TxPackets * MeanPacketSize": 1.0,
+    "RxBytes = RxPackets * MeanPacketSize": 1.0,
+    "TxPacketRate = TxPackets / Duration": 1.0,
+    "Throughput = RxBytes*8 / Duration / 1000": 1.0,
+    "PacketDropRate = LostPackets / TxPackets": 1.0,
+    "RxPackets <= TxPackets": 1.0,
+    "LostPackets >= 0": 1.0,
+    "TxPackets >= 1": 1.0,
+    "MeanPacketSize in [30, 76]": 1.0,
+    "port 9 MPS == 76": 1.0
+  },
+  "invariants_passed": true,
+  "label_identical": true,
+  "schema_identical": true,
+  "seed_note": "Same FlowID ↔ same label as source; only numeric values change. Rows are paired (paired attack-test).",
+  "research_question": "Which discriminative features do IDS models rely on? Perturbing a single signature class-by-class reveals dependency and robustness gaps invisible to accuracy alone.",
+  "generated_at": "2026-11-11T17:19:30.361596"
+}

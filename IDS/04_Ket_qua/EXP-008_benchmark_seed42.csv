@@ -1,0 +1,9 @@
+model,accuracy_pct,macro_f1_pct,FAR_pct,DR_pct,FP,FN,TP,TN,fit_s,infer_s,note,label_encoder_classes
+Logistic Regression,88.7457,89.1506,5.8262,98.7656,305,237,18963,4930,230.65,0.0,"lbfgs, max_iter=10000","['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+KNN,91.3485,91.7982,3.6103,98.4115,189,305,18895,5046,0.02,4.63,mặc định k=5,"['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+SVM RBF,84.3299,84.5533,8.5005,96.625,445,648,18552,4790,3.0,15.93,"C*=200 dò val, sub 15k","['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+Decision Tree (đầy đủ),94.913,95.2035,1.2607,99.724,66,53,19147,5169,0.89,0.01,"gini, không giới hạn","['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+PDT (ccp_alpha=4.6e-5),95.7806,96.0078,0.5922,99.6562,31,66,19134,5204,0.89,0.0,α* khóa EXP-007,"['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+Random Forest n100,96.1408,96.3756,0.7068,99.7917,37,40,19160,5198,4.16,0.08,mặc định,"['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+XGBoost,96.4395,96.6551,0.382,99.8073,20,37,19163,5215,3.71,0.07,cấu hình chốt,"['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"
+LightGBM,96.4477,96.6629,0.3247,99.8333,17,32,19168,5218,2.18,0.16,cấu hình chốt,"['Blackhole Attack', 'Flooding Attack', 'Normal Traffic', 'Sybil Attack', 'Wormhole Attack']"

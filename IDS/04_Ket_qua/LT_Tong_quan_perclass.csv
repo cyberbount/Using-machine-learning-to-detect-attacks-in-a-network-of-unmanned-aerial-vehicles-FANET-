@@ -1,0 +1,41 @@
+Model,Class,Support,TP,Recall%,CI_lo%,CI_hi%
+Logistic Regression,Blackhole Attack,5222,3923,75.12,73.93,76.28
+Logistic Regression,Flooding Attack,3945,3672,93.08,92.25,93.83
+Logistic Regression,Normal Traffic,5235,4930,94.17,93.51,94.78
+Logistic Regression,Sybil Attack,4816,4642,96.39,95.82,96.88
+Logistic Regression,Wormhole Attack,5217,4518,86.6,85.65,87.5
+KNN,Blackhole Attack,5222,4117,78.84,77.71,79.93
+KNN,Flooding Attack,3945,3866,98.0,97.51,98.39
+KNN,Normal Traffic,5235,5046,96.39,95.85,96.86
+KNN,Sybil Attack,4816,4800,99.67,99.46,99.8
+KNN,Wormhole Attack,5217,4492,86.1,85.14,87.02
+SVM RBF,Blackhole Attack,5222,2861,54.79,53.43,56.13
+SVM RBF,Flooding Attack,3945,3598,91.2,90.28,92.05
+SVM RBF,Normal Traffic,5235,4790,91.5,90.71,92.22
+SVM RBF,Sybil Attack,4816,4522,93.9,93.18,94.54
+SVM RBF,Wormhole Attack,5217,4835,92.68,91.94,93.35
+Decision Tree,Blackhole Attack,5222,4690,89.81,88.96,90.6
+Decision Tree,Flooding Attack,3945,3926,99.52,99.25,99.69
+Decision Tree,Normal Traffic,5235,5169,98.74,98.4,99.01
+Decision Tree,Sybil Attack,4816,4811,99.9,99.76,99.96
+Decision Tree,Wormhole Attack,5217,4596,88.1,87.19,88.95
+PDT,Blackhole Attack,5222,4594,87.97,87.06,88.83
+PDT,Flooding Attack,3945,3914,99.21,98.89,99.45
+PDT,Normal Traffic,5235,5204,99.41,99.16,99.58
+PDT,Sybil Attack,4816,4797,99.61,99.38,99.75
+PDT,Wormhole Attack,5217,4895,93.83,93.14,94.45
+Random Forest,Blackhole Attack,5222,4604,88.17,87.26,89.01
+Random Forest,Flooding Attack,3945,3933,99.7,99.47,99.83
+Random Forest,Normal Traffic,5235,5198,99.29,99.03,99.49
+Random Forest,Sybil Attack,4816,4813,99.94,99.82,99.98
+Random Forest,Wormhole Attack,5217,4944,94.77,94.13,95.34
+XGBoost,Blackhole Attack,5222,4641,88.87,87.99,89.7
+XGBoost,Flooding Attack,3945,3934,99.72,99.5,99.84
+XGBoost,Normal Traffic,5235,5215,99.62,99.41,99.75
+XGBoost,Sybil Attack,4816,4815,99.98,99.88,100.0
+XGBoost,Wormhole Attack,5217,4960,95.07,94.45,95.63
+LightGBM,Blackhole Attack,5222,4602,88.13,87.22,88.98
+LightGBM,Flooding Attack,3945,3937,99.8,99.6,99.9
+LightGBM,Normal Traffic,5235,5218,99.68,99.48,99.8
+LightGBM,Sybil Attack,4816,4815,99.98,99.88,100.0
+LightGBM,Wormhole Attack,5217,4995,95.74,95.16,96.26

@@ -1,0 +1,32 @@
+{
+  "manifest_class": "TCP_SYN_Flooding",
+  "variant": "D-HalfOpen (RESCUED — recommended primary)",
+  "variant_note": "Raw SYN IP-that + stack attacker KHONG co TcpL4Protocol (tong hop thu cong giong InternetStackHelper::Install, bo TCP). Kiem chung tu source ns-3 (ipv4-l3-protocol.cc dong 1100-1107): raw socket nhan SYN-ACK truoc, GetProtocol(6)=null -> SYN-ACK bi bo qua trong lang, KHONG RST -> nua-mo tich luy that su. Nhan: Flooding Attack (DA DUYET). Run-id tu 11 (DA DUYET).",
+  "executable": "LT_Attack_TCPSYN_HalfOpen.cc",
+  "executable_sha256": null,
+  "ns3_version_planned": "3.43 (LAPTOP-UPPFL624) xac nhan; pre-smoke PASS tren ns-3-dev LyxLab 2026-11-07",
+  "entries": [
+    {
+      "entry_id": "TCPSYN-HalfOpen-001",
+      "name": "LT_Attack_TCPSYN_HalfOpen_s42_r11",
+      "seed": 42,
+      "run": 11,
+      "attacker_id": 0,
+      "n_uavs": 5,
+      "attack_start_s": 10.0,
+      "syn_rate_pps": 200,
+      "syn_payload_bytes": 0,
+      "max_connections": 0,
+      "background_udp": false,
+      "label_mode": "source",
+      "output_csv": "LT_Attack_TCPSYN_HalfOpen_s42_r11.csv",
+      "output_trace": "LT_Attack_TCPSYN_HalfOpen_s42_r11-ipv4.tr",
+      "csv_sha256": "443926b2158b23812774866dc8e56ddaf77b19fa3643b7bac83ef818a9c857ef",
+      "trace_sha256": "0d930d499aaf109d39e2060be5a415cf062fafe084efe1cdadfe87d9751b1c7f",
+      "run_date": "2026-11-07",
+      "status": "completed_pending_check",
+      "note": "Pre-smoke tren ns-3-dev: 2.999 flow TCP TxPackets=1, MPS=40, RST=0, SYN|ACK retransmit ~6 lan/ket noi (backoff), RSS 93.6 MB (tich luy 3.000 socket nua-mo)"
+    }
+  ],
+  "fields_after_run": ["executable_sha256", "run_date ns-3.43", "status ns-3.43", "note"]
+}

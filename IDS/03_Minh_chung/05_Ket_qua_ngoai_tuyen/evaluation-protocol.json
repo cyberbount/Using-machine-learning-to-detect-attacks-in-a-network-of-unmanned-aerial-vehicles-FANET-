@@ -1,0 +1,11 @@
+{
+  "primary_ml_method": "XGBoost__current_window",
+  "reason": "Research focus; no validation performance advantage over the rate rule or other selected ML methods",
+  "configuration_source": "/home/mhue/projects/fanet-ids/results/ids-study-v1-20261030-151525-427770/extracted-20261030-152356-681364/selection-20261030-152900-511657/selected-configurations.json",
+  "configuration_sha256": "304ba0432b6535e7021eda48d45141d4a5bd01b3c89dcde508cd3c26a7f5dc5b",
+  "refit": false,
+  "retune_on_test": false,
+  "window_seconds": 1,
+  "alarm_time": "window_end_s",
+  "timing": "Median of five warmed batch prediction calls"
+}
