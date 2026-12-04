@@ -1,5 +1,5 @@
-#ifndef LT_LIVE_SOCKET_COMMON_H
-#define LT_LIVE_SOCKET_COMMON_H
+#ifndef LT_LIVE_COMMON_H
+#define LT_LIVE_COMMON_H
 
 #include "ns3/aodv-module.h"
 #include "ns3/applications-module.h"
@@ -14,23 +14,17 @@
 #include "ns3/wifi-radio-energy-model-helper.h"
 
 #include <arpa/inet.h>
-#include <fcntl.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
-#include <numeric>
 #include <set>
 #include <sstream>
 #include <string>
@@ -42,11 +36,10 @@ namespace lt_live
 
 using namespace ns3;
 
-// Minimal POSIX TCP NDJSON client connecting NS-3 GCS/Sink to Python ML Server.
-class TcpJsonClient
+class TcpClient
 {
   public:
-    ~TcpJsonClient()
+    ~TcpClient()
     {
         Close();
     }
@@ -60,8 +53,8 @@ class TcpJsonClient
             return false;
         }
 
-        int flag = 1;
-        ::setsockopt(m_fd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
+        int nodelay = 1;
+        ::setsockopt(m_fd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
 
         struct timeval tv{};
         tv.tv_sec = 5;
@@ -100,10 +93,8 @@ class TcpJsonClient
         size_t sentTotal = 0;
         while (sentTotal < payload.size())
         {
-            const ssize_t n = ::send(m_fd,
-                                     payload.data() + sentTotal,
-                                     payload.size() - sentTotal,
-                                     0);
+            const ssize_t n =
+                ::send(m_fd, payload.data() + sentTotal, payload.size() - sentTotal, 0);
             if (n <= 0)
             {
                 return false;
@@ -168,10 +159,8 @@ struct MlVerdict
     int confirmed = 0;
 };
 
-// Simple extractor for flat numeric fields per uav_id in server JSON reply:
-// {"type":"prediction","window_end_s":11,"results":[{"uav_id":0,"p_attack":0.92,"pred":1,"streak":1,"confirmed":0},...]}
 inline std::vector<MlVerdict>
-ParsePredictionReply(const std::string& jsonLine)
+ParseVerdicts(const std::string& jsonLine)
 {
     std::vector<MlVerdict> out;
     size_t pos = 0;
@@ -245,15 +234,15 @@ struct WindowFeatures
     double energyJ = 100.0;
 };
 
-// Tracks Sink Ipv4L3Protocol::Rx packets (port 9000), client Tx, and MAC queue drops.
-class FanetWindowMonitor
+// Collects Sink Rx (port 9000), client Tx, MAC drops, and remaining energy per 1s window.
+class WindowCollector
 {
   public:
-    FanetWindowMonitor(uint32_t nClients,
-                       Ipv4Address sinkIp,
-                       uint16_t dstPort,
-                       const std::vector<Ipv4Address>& clientIps,
-                       const std::vector<Ptr<ns3::energy::EnergySource>>& energySources)
+    WindowCollector(uint32_t nClients,
+                    Ipv4Address sinkIp,
+                    uint16_t dstPort,
+                    const std::vector<Ipv4Address>& clientIps,
+                    const std::vector<Ptr<ns3::energy::EnergySource>>& energySources)
         : m_nClients(nClients),
           m_sinkIp(sinkIp),
           m_dstPort(dstPort),
@@ -273,20 +262,17 @@ class FanetWindowMonitor
                       const NetDeviceContainer& devices,
                       uint32_t sinkId)
     {
-        // Hook Sink Ipv4L3Protocol::Rx
         Ptr<Ipv4L3Protocol> sinkIpv4 = uavs.Get(sinkId)->GetObject<Ipv4L3Protocol>();
         sinkIpv4->TraceConnectWithoutContext(
             "Rx",
-            MakeCallback(&FanetWindowMonitor::OnSinkIpv4Rx, this));
+            MakeCallback(&WindowCollector::OnSinkIpv4Rx, this));
 
-        // Hook Client Tx and WifiMacQueue Drop
         for (uint32_t i = 0; i < m_nClients; ++i)
         {
             Ptr<Ipv4L3Protocol> clientIpv4 = uavs.Get(i)->GetObject<Ipv4L3Protocol>();
-            clientIpv4->TraceConnect(
-                "Tx",
-                std::to_string(i),
-                MakeCallback(&FanetWindowMonitor::OnClientIpv4Tx, this));
+            clientIpv4->TraceConnect("Tx",
+                                     std::to_string(i),
+                                     MakeCallback(&WindowCollector::OnClientIpv4Tx, this));
 
             Ptr<WifiNetDevice> wifiDev = DynamicCast<WifiNetDevice>(devices.Get(i));
             if (wifiDev && wifiDev->GetMac())
@@ -294,24 +280,21 @@ class FanetWindowMonitor
                 wifiDev->GetMac()->TraceConnect(
                     "MacTxDrop",
                     std::to_string(i),
-                    MakeCallback(&FanetWindowMonitor::OnMacTxDrop, this));
+                    MakeCallback(&WindowCollector::OnMacTxDrop, this));
                 Ptr<WifiMacQueue> q = wifiDev->GetMac()->GetTxopQueue(AC_BE_NQOS);
                 if (q)
                 {
-                    q->TraceConnect(
-                        "Drop",
-                        std::to_string(i),
-                        MakeCallback(&FanetWindowMonitor::OnClientQueueDrop, this));
-                    q->TraceConnect(
-                        "Expired",
-                        std::to_string(i),
-                        MakeCallback(&FanetWindowMonitor::OnClientQueueDrop, this));
+                    q->TraceConnect("Drop",
+                                    std::to_string(i),
+                                    MakeCallback(&WindowCollector::OnClientQueueDrop, this));
+                    q->TraceConnect("Expired",
+                                    std::to_string(i),
+                                    MakeCallback(&WindowCollector::OnClientQueueDrop, this));
                 }
             }
-            clientIpv4->TraceConnect(
-                "Drop",
-                std::to_string(i),
-                MakeCallback(&FanetWindowMonitor::OnIpv4Drop, this));
+            clientIpv4->TraceConnect("Drop",
+                                     std::to_string(i),
+                                     MakeCallback(&WindowCollector::OnIpv4Drop, this));
         }
     }
 
@@ -327,10 +310,7 @@ class FanetWindowMonitor
             wf.sourceIp = oss.str();
             wf.txPackets = m_txCounts[i];
             wf.macDrops = m_macDrops[i];
-            if (i < m_energySources.size() && m_energySources[i])
-            {
-                wf.energyJ = m_energySources[i]->GetRemainingEnergy();
-            }
+            wf.energyJ = CurrentEnergyJ(i);
 
             auto& vec = m_rxSamples[i];
             std::sort(vec.begin(),
@@ -349,8 +329,7 @@ class FanetWindowMonitor
             wf.rxIpBytes = bytesSum;
             wf.meanIpPacketBytes =
                 wf.rxPackets > 0 ? static_cast<double>(bytesSum) / wf.rxPackets : 0.0;
-            wf.meanDelayMs =
-                wf.rxPackets > 0 ? delaySum / wf.rxPackets : 0.0;
+            wf.meanDelayMs = wf.rxPackets > 0 ? delaySum / wf.rxPackets : 0.0;
 
             if (vec.size() >= 2)
             {
@@ -364,10 +343,7 @@ class FanetWindowMonitor
                     const double dt = vec[k].rxTime - vec[k - 1].rxTime;
                     iats.push_back(dt);
                     iatSum += dt;
-                    if (dt > maxIat)
-                    {
-                        maxIat = dt;
-                    }
+                    maxIat = std::max(maxIat, dt);
                 }
                 const double meanIat = iatSum / static_cast<double>(iats.size());
                 double sqDiff = 0.0;
@@ -388,22 +364,17 @@ class FanetWindowMonitor
         return out;
     }
 
-    uint32_t GetCurrentRxCount(uint32_t uavId) const
+    uint32_t CurrentRxCount(uint32_t uavId) const
     {
         return uavId < m_rxSamples.size() ? static_cast<uint32_t>(m_rxSamples[uavId].size()) : 0;
     }
 
-    uint32_t GetCurrentTxCount(uint32_t uavId) const
-    {
-        return uavId < m_txCounts.size() ? m_txCounts[uavId] : 0;
-    }
-
-    uint32_t GetCurrentMacDropCount(uint32_t uavId) const
+    uint32_t CurrentMacDrops(uint32_t uavId) const
     {
         return uavId < m_macDrops.size() ? m_macDrops[uavId] : 0;
     }
 
-    double GetCurrentEnergyJ(uint32_t uavId) const
+    double CurrentEnergyJ(uint32_t uavId) const
     {
         if (uavId < m_energySources.size() && m_energySources[uavId])
         {
@@ -438,7 +409,7 @@ class FanetWindowMonitor
         }
 
         const uint32_t srcKey = ipHdr.GetSource().Get();
-        auto it = m_ipToId.find(srcKey);
+        const auto it = m_ipToId.find(srcKey);
         if (it == m_ipToId.end())
         {
             return;
@@ -543,29 +514,59 @@ class FanetWindowMonitor
     std::set<std::tuple<uint32_t, uint16_t, uint32_t, int64_t>> m_seen;
 };
 
-struct ScenarioConfig
+struct SimConfig
 {
     uint32_t seed = 42;
     uint64_t run = 1;
     uint32_t nUavs = 5;
     std::string mobility = "gaussmarkov";
     double gmSpeed = 5.0;
-    double normalInterval = 0.02; // 50 pps (khop train.csv)
+    double normalInterval = 0.02;
     uint32_t normalSize = 512;
     std::string outputPrefix;
     bool anim = true;
-    bool animMeta = true;
-    bool openAnim = true;
-    bool trace = true;
+    bool trace = false;
     bool pcap = false;
     bool realtime = false;
-    double simStop = 40.0;
-    bool useSocket = true;
-    std::string serverIp = "172.31.48.1";
-    uint16_t serverPort = 5555;
-    std::string liveAnimHost = "127.0.0.1";
-    uint16_t liveAnimPort = 0;
+    double simStop = 0.0; // 0 -> 28s if realtime, 40s otherwise
+    std::string server = "172.31.48.1:5555"; // empty = disabled
+    uint16_t animPort = 0; // 0 = XML only; >0 = stream to live NetAnim on 127.0.0.1:animPort
 };
+
+inline double
+ResolveStopTime(const SimConfig& cfg)
+{
+    return cfg.simStop > 0.0 ? cfg.simStop : (cfg.realtime ? 28.0 : 40.0);
+}
+
+inline bool
+ParseEndpoint(const std::string& spec, std::string& outHost, uint16_t& outPort)
+{
+    if (spec.empty())
+    {
+        return false;
+    }
+    const size_t colon = spec.rfind(':');
+    if (colon == std::string::npos || colon == 0 || colon + 1 >= spec.size())
+    {
+        return false;
+    }
+    outHost = spec.substr(0, colon);
+    try
+    {
+        const unsigned long port = std::stoul(spec.substr(colon + 1));
+        if (port == 0 || port > 65535)
+        {
+            return false;
+        }
+        outPort = static_cast<uint16_t>(port);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
 
 struct FanetContext
 {
@@ -579,7 +580,7 @@ struct FanetContext
 };
 
 inline FanetContext
-BuildFanetTopology(const ScenarioConfig& cfg)
+BuildTopology(const SimConfig& cfg)
 {
     FanetContext ctx;
     ctx.uavs.Create(cfg.nUavs);
@@ -590,13 +591,12 @@ BuildFanetTopology(const ScenarioConfig& cfg)
         40.0 / (2.0 * std::sin(M_PI / static_cast<double>(cfg.nUavs - 1)));
     for (uint32_t i = 0; i < cfg.nUavs - 1; ++i)
     {
-        const double angle = 2.0 * M_PI * static_cast<double>(i)
-                             / static_cast<double>(cfg.nUavs - 1);
-        positions->Add(Vector(ringRadius * std::cos(angle),
-                              ringRadius * std::sin(angle),
-                              30.0));
+        const double angle =
+            2.0 * M_PI * static_cast<double>(i) / static_cast<double>(cfg.nUavs - 1);
+        positions->Add(
+            Vector(ringRadius * std::cos(angle), ringRadius * std::sin(angle), 30.0));
     }
-    positions->Add(Vector(0.0, 0.0, 30.0)); // Sink / GCS at center
+    positions->Add(Vector(0.0, 0.0, 30.0));
 
     MobilityHelper mobilityHelper;
     mobilityHelper.SetPositionAllocator(positions);
@@ -617,8 +617,6 @@ BuildFanetTopology(const ScenarioConfig& cfg)
     }
     else
     {
-        // Client UAVs patrol dynamically with GaussMarkov inside radio range of GCS;
-        // Sink/GCS hovers gently near center so missions stay in C2 range.
         NodeContainer clientNodes;
         for (uint32_t i = 0; i < ctx.uavs.GetN() - 1; ++i)
         {
@@ -627,11 +625,10 @@ BuildFanetTopology(const ScenarioConfig& cfg)
         Ptr<ListPositionAllocator> clientPos = CreateObject<ListPositionAllocator>();
         for (uint32_t i = 0; i < cfg.nUavs - 1; ++i)
         {
-            const double angle = 2.0 * M_PI * static_cast<double>(i)
-                                 / static_cast<double>(cfg.nUavs - 1);
-            clientPos->Add(Vector(ringRadius * std::cos(angle),
-                                  ringRadius * std::sin(angle),
-                                  30.0));
+            const double angle =
+                2.0 * M_PI * static_cast<double>(i) / static_cast<double>(cfg.nUavs - 1);
+            clientPos->Add(
+                Vector(ringRadius * std::cos(angle), ringRadius * std::sin(angle), 30.0));
         }
         std::ostringstream velVar;
         velVar << "ns3::ConstantRandomVariable[Constant=" << cfg.gmSpeed << "]";
@@ -684,7 +681,6 @@ BuildFanetTopology(const ScenarioConfig& cfg)
         phy.EnablePcapAll(cfg.outputPrefix);
     }
 
-    // Install battery energy source & Wi-Fi radio energy model (visible in NetAnim Stats).
     BasicEnergySourceHelper basicEnergy;
     basicEnergy.Set("BasicEnergySourceInitialEnergyJ", DoubleValue(500.0));
     basicEnergy.Set("BasicEnergySupplyVoltageV", DoubleValue(11.1));
@@ -704,10 +700,9 @@ BuildFanetTopology(const ScenarioConfig& cfg)
     }
 
     AodvHelper aodv;
-    aodv.Set("EnableHello", BooleanValue(true));
+    Ipv4StaticRoutingHelper staticRouting;
     Ipv4ListRoutingHelper listRouting;
-    Ipv4StaticRoutingHelper staticRoutingHelper;
-    listRouting.Add(staticRoutingHelper, 20); // Static loopback self-route > AODV (10)
+    listRouting.Add(staticRouting, 0);
     listRouting.Add(aodv, 10);
 
     InternetStackHelper internet;
@@ -717,14 +712,8 @@ BuildFanetTopology(const ScenarioConfig& cfg)
     Ipv4AddressHelper address;
     address.SetBase("10.1.1.0", "255.255.255.0");
     ctx.interfaces = address.Assign(ctx.devices);
+
     ctx.sinkIp = ctx.interfaces.GetAddress(ctx.sinkId);
-    for (uint32_t i = 0; i < ctx.uavs.GetN(); ++i)
-    {
-        Ptr<Ipv4> ipv4 = ctx.uavs.Get(i)->GetObject<Ipv4>();
-        staticRoutingHelper.GetStaticRouting(ipv4)->AddHostRouteTo(
-            ctx.interfaces.GetAddress(i),
-            0); // Route own IP to loopback (prevents SendIcmpNoRoute infinite loop)
-    }
     for (uint32_t i = 0; i < ctx.uavs.GetN() - 1; ++i)
     {
         ctx.clientIps.push_back(ctx.interfaces.GetAddress(i));
@@ -733,19 +722,18 @@ BuildFanetTopology(const ScenarioConfig& cfg)
     if (cfg.trace)
     {
         AsciiTraceHelper ascii;
-        internet.EnableAsciiIpv4All(
-            ascii.CreateFileStream(cfg.outputPrefix + "-ipv4.tr"));
+        internet.EnableAsciiIpv4All(ascii.CreateFileStream(cfg.outputPrefix + "-ipv4.tr"));
     }
     return ctx;
 }
 
 inline void
-InstallWarmupAndServer(const FanetContext& ctx, uint16_t dstPort, uint16_t warmupPort)
+InstallTrafficInfra(const FanetContext& ctx, uint16_t dstPort, uint16_t warmupPort, double stopTime)
 {
     UdpServerHelper warmupServer(warmupPort);
     ApplicationContainer warmupSink = warmupServer.Install(ctx.uavs.Get(ctx.sinkId));
     warmupSink.Start(Seconds(1.0));
-    warmupSink.Stop(Seconds(40.0));
+    warmupSink.Stop(Seconds(stopTime));
 
     for (uint32_t i = 0; i < ctx.uavs.GetN() - 1; ++i)
     {
@@ -761,7 +749,7 @@ InstallWarmupAndServer(const FanetContext& ctx, uint16_t dstPort, uint16_t warmu
     UdpServerHelper server(dstPort);
     ApplicationContainer serverApps = server.Install(ctx.uavs.Get(ctx.sinkId));
     serverApps.Start(Seconds(1.0));
-    serverApps.Stop(Seconds(40.0));
+    serverApps.Stop(Seconds(stopTime));
 }
 
 inline std::string
@@ -780,19 +768,13 @@ BuildWindowJson(uint32_t windowStartS,
         {
             oss << ',';
         }
-        oss << "{\"uav_id\":" << r.uavId
-            << ",\"source_ip\":\"" << r.sourceIp << "\""
-            << ",\"rx_packets\":" << r.rxPackets
-            << ",\"rx_ip_bytes\":" << r.rxIpBytes
+        oss << "{\"uav_id\":" << r.uavId << ",\"source_ip\":\"" << r.sourceIp
+            << "\",\"rx_packets\":" << r.rxPackets << ",\"rx_ip_bytes\":" << r.rxIpBytes
             << ",\"mean_ip_packet_bytes\":" << r.meanIpPacketBytes
-            << ",\"mean_iat_s\":" << r.meanIatS
-            << ",\"std_iat_s\":" << r.stdIatS
-            << ",\"max_iat_s\":" << r.maxIatS
-            << ",\"iat_available\":" << r.iatAvailable
-            << ",\"tx_packets\":" << r.txPackets
-            << ",\"mac_drops\":" << r.macDrops
-            << ",\"mean_delay_ms\":" << r.meanDelayMs
-            << ",\"energy_j\":" << r.energyJ << "}";
+            << ",\"mean_iat_s\":" << r.meanIatS << ",\"std_iat_s\":" << r.stdIatS
+            << ",\"max_iat_s\":" << r.maxIatS << ",\"iat_available\":" << r.iatAvailable
+            << ",\"tx_packets\":" << r.txPackets << ",\"mac_drops\":" << r.macDrops
+            << ",\"mean_delay_ms\":" << r.meanDelayMs << ",\"energy_j\":" << r.energyJ << "}";
     }
     oss << "]}";
     return oss.str();
@@ -833,34 +815,32 @@ IpToString(Ipv4Address ip)
     return oss.str();
 }
 
-// Manages AnimationInterface XML output + optional real-time TCP stream to live NetAnim GUI.
-class LiveNetAnimController
+class AnimController
 {
   public:
-    ~LiveNetAnimController()
+    ~AnimController()
     {
         Finalize(0.0, "");
     }
 
     void Finalize(double finalTime = 0.0, const std::string& summaryStatus = "")
     {
-        if (m_liveTcp.IsConnected())
+        if (m_streamTcp.IsConnected())
         {
             std::ostringstream oss;
             oss << std::fixed << std::setprecision(2)
-                << "{\"type\":\"live_done\",\"t\":" << finalTime
-                << ",\"status\":\""
+                << "{\"type\":\"done\",\"t\":" << finalTime << ",\"status\":\""
                 << JsonEscape(summaryStatus.empty() ? m_lastStatus : summaryStatus) << "\"}";
-            m_liveTcp.SendLine(oss.str());
-            m_liveTcp.Close();
+            m_streamTcp.SendLine(oss.str());
+            m_streamTcp.Close();
         }
         delete m_anim;
         m_anim = nullptr;
     }
 
-    void Initialize(const ScenarioConfig& cfg,
+    void Initialize(const SimConfig& cfg,
                     const FanetContext& ctx,
-                    const std::string& scenarioLabel = "FANET Live")
+                    const std::string& scenarioLabel)
     {
         m_scenarioLabel = scenarioLabel;
         m_visuals.assign(ctx.uavs.GetN(), NodeVisualState{});
@@ -887,17 +867,18 @@ class LiveNetAnimController
                 m_visuals[i].descr = "UAV-" + std::to_string(i) + " [Normal]";
             }
         }
-        m_lastStatus = "LIVE [" + m_scenarioLabel + "] t=0.0s | Initializing FANET...";
+        m_lastStatus = "[" + m_scenarioLabel + "] t=0.0s | running";
 
+        const double stopTime = ResolveStopTime(cfg);
         if (cfg.anim)
         {
             m_anim = new AnimationInterface(cfg.outputPrefix + "-anim.xml");
             m_anim->SetMaxPktsPerTraceFile(500000);
-            m_anim->EnablePacketMetadata(cfg.animMeta);
-            m_anim->EnableIpv4L3ProtocolCounters(Seconds(0), Seconds(cfg.simStop), Seconds(1));
-            m_anim->EnableQueueCounters(Seconds(0), Seconds(cfg.simStop), Seconds(1));
-            m_anim->EnableWifiMacCounters(Seconds(0), Seconds(cfg.simStop), Seconds(1));
-            m_anim->EnableWifiPhyCounters(Seconds(0), Seconds(cfg.simStop), Seconds(1));
+            m_anim->EnablePacketMetadata(!cfg.realtime);
+            m_anim->EnableIpv4L3ProtocolCounters(Seconds(0), Seconds(stopTime), Seconds(1));
+            m_anim->EnableQueueCounters(Seconds(0), Seconds(stopTime), Seconds(1));
+            m_anim->EnableWifiMacCounters(Seconds(0), Seconds(stopTime), Seconds(1));
+            m_anim->EnableWifiPhyCounters(Seconds(0), Seconds(stopTime), Seconds(1));
 
             m_mlProbCounterId =
                 m_anim->AddNodeCounter("ML_Attack_Prob", AnimationInterface::DOUBLE_COUNTER);
@@ -917,14 +898,14 @@ class LiveNetAnimController
             }
         }
 
-        if (cfg.liveAnimPort > 0)
+        if (cfg.animPort > 0)
         {
-            if (m_liveTcp.Connect(cfg.liveAnimHost, cfg.liveAnimPort))
+            if (m_streamTcp.Connect("127.0.0.1", cfg.animPort))
             {
                 std::ostringstream oss;
                 oss << std::fixed << std::setprecision(3);
-                oss << "{\"type\":\"live_init\",\"scenario\":\"" << JsonEscape(m_scenarioLabel)
-                    << "\",\"max_time\":" << cfg.simStop
+                oss << "{\"type\":\"init\",\"scenario\":\"" << JsonEscape(m_scenarioLabel)
+                    << "\",\"max_time\":" << stopTime
                     << ",\"min_x\":-50.0,\"min_y\":-50.0,\"max_x\":50.0,\"max_y\":50.0,\"nodes\":[";
                 for (uint32_t i = 0; i < ctx.uavs.GetN(); ++i)
                 {
@@ -947,48 +928,37 @@ class LiveNetAnimController
                         << "\",\"ip\":\"" << IpToString(ip) << "\"}";
                 }
                 oss << "]}";
-                m_liveTcp.SendLine(oss.str());
-                std::cout << "[LIVE NETANIM] Connected to GUI stream on " << cfg.liveAnimHost
-                          << ":" << cfg.liveAnimPort << std::endl;
+                m_streamTcp.SendLine(oss.str());
             }
             else
             {
-                std::cout << "[WARN] Live NetAnim GUI unavailable at " << cfg.liveAnimHost << ":"
-                          << cfg.liveAnimPort << " (XML still saved)\n";
+                std::cout << "[ns3] warn: NetAnim stream unreachable on 127.0.0.1:"
+                          << cfg.animPort << "\n";
             }
         }
     }
 
-    void OnAttackPhaseStarted(const FanetContext& ctx, uint32_t attackerId)
+    void OnAttackStart(const FanetContext& ctx, uint32_t attackerId)
     {
-        if (attackerId < m_visuals.size())
-        {
-            m_visuals[attackerId].r = 255;
-            m_visuals[attackerId].g = 0;
-            m_visuals[attackerId].b = 0;
-            m_visuals[attackerId].size = 7.5;
-            m_visuals[attackerId].descr =
-                "UAV-" + std::to_string(attackerId) + " [DoS FLOODING]";
-        }
-        if (m_anim)
-        {
-            m_anim->UpdateNodeColor(ctx.uavs.Get(attackerId), 255, 0, 0);
-            m_anim->UpdateNodeSize(ctx.uavs.Get(attackerId), 7.5, 7.5);
-            m_anim->UpdateNodeDescription(ctx.uavs.Get(attackerId),
-                                          "UAV-" + std::to_string(attackerId) + " [DoS FLOODING]");
-        }
-        if (m_liveTcp.IsConnected() && attackerId < m_visuals.size())
+        SetNodeVisual(ctx,
+                      attackerId,
+                      255,
+                      0,
+                      0,
+                      7.5,
+                      "UAV-" + std::to_string(attackerId) + " [DoS FLOODING]");
+        if (m_streamTcp.IsConnected() && attackerId < m_visuals.size())
         {
             const double nowS = Simulator::Now().GetSeconds();
             std::ostringstream oss;
             oss << std::fixed << std::setprecision(2)
-                << "{\"type\":\"live_node\",\"t\":" << nowS
-                << ",\"status\":\"LIVE [" << JsonEscape(m_scenarioLabel) << "] t=" << nowS
-                << "s | ATTACK PHASE STARTED (UAV-" << attackerId << " DoS Flooding)\""
+                << "{\"type\":\"node\",\"t\":" << nowS
+                << ",\"status\":\"[" << JsonEscape(m_scenarioLabel) << "] t=" << nowS
+                << "s | attack started (UAV-" << attackerId << ")\""
                 << ",\"nodes\":[{\"id\":" << attackerId << ",\"r\":255,\"g\":0,\"b\":0"
                 << ",\"size\":7.5,\"descr\":\"" << JsonEscape(m_visuals[attackerId].descr)
                 << "\"}]}";
-            m_liveTcp.SendLine(oss.str());
+            m_streamTcp.SendLine(oss.str());
         }
     }
 
@@ -1034,36 +1004,23 @@ class LiveNetAnimController
             {
                 topProb = p;
                 detectedUav = static_cast<int32_t>(uid);
-                if (conf == 1)
-                {
-                    anyConfirmed = true;
-                }
+                anyConfirmed = anyConfirmed || (conf == 1);
             }
 
             if (static_cast<int32_t>(uid) == activeAttackerId)
             {
-                std::ostringstream desc;
-                desc << "UAV-" << uid << (conf ? " [DoS | ML CONFIRMED]" : " [DoS FLOODING]");
-                if (uid < m_visuals.size())
-                {
-                    m_visuals[uid].r = 255;
-                    m_visuals[uid].g = 0;
-                    m_visuals[uid].b = 0;
-                    m_visuals[uid].size = 7.5;
-                    m_visuals[uid].descr = desc.str();
-                }
-                if (m_anim)
-                {
-                    m_anim->UpdateNodeColor(ctx.uavs.Get(uid), 255, 0, 0);
-                    m_anim->UpdateNodeSize(ctx.uavs.Get(uid), 7.5, 7.5);
-                    m_anim->UpdateNodeDescription(ctx.uavs.Get(uid), desc.str());
-                }
+                SetNodeVisual(
+                    ctx,
+                    uid,
+                    255,
+                    0,
+                    0,
+                    7.5,
+                    "UAV-" + std::to_string(uid) + (conf ? " [DoS | ML CONFIRMED]" : " [DoS FLOODING]"));
                 continue;
             }
 
-            // Benign UAV state based on real delivery & congestion in this window
-            const uint32_t unreceived =
-                r.txPackets > r.rxPackets ? (r.txPackets - r.rxPackets) : 0;
+            const uint32_t unreceived = r.txPackets > r.rxPackets ? (r.txPackets - r.rxPackets) : 0;
             const double lossRatio =
                 r.txPackets > 0 ? static_cast<double>(unreceived) / r.txPackets : 0.0;
             const bool linkLost = (r.txPackets >= 5 && r.rxPackets == 0);
@@ -1072,56 +1029,31 @@ class LiveNetAnimController
                  (expectedNormalPps >= 10.0 && r.rxPackets < expectedNormalPps * 0.85));
 
             std::ostringstream desc;
-            uint8_t nr = 0, ng = 120, nb = 255;
-            double nsize = 4.0;
             if (linkLost)
             {
-                nr = 128;
-                ng = 128;
-                nb = 128;
-                nsize = 3.5;
-                desc << "UAV-" << uid << " [LINK LOST / FAILSAFE]";
+                desc << "UAV-" << uid << " [LINK LOST]";
+                SetNodeVisual(ctx, uid, 128, 128, 128, 3.5, desc.str());
             }
             else if (congested)
             {
-                nr = 255;
-                ng = 165;
-                nb = 0;
-                nsize = 5.0;
                 desc << "UAV-" << uid << " [CONGESTED drop=" << r.macDrops
                      << " loss=" << static_cast<int>(std::round(lossRatio * 100.0))
                      << "% d=" << static_cast<int>(std::round(r.meanDelayMs)) << "ms]";
+                SetNodeVisual(ctx, uid, 255, 165, 0, 5.0, desc.str());
             }
             else if (pred == 1)
             {
-                nr = 255;
-                ng = 200;
-                nb = 0;
-                nsize = 5.0;
-                desc << "UAV-" << uid << " [ML SUSPECT p=" << std::fixed << std::setprecision(2)
+                desc << "UAV-" << uid << " [SUSPECT p=" << std::fixed << std::setprecision(2)
                      << p << "]";
+                SetNodeVisual(ctx, uid, 255, 200, 0, 5.0, desc.str());
             }
             else
             {
                 desc << "UAV-" << uid << " [Normal " << r.rxPackets << "pps]";
-            }
-            if (uid < m_visuals.size())
-            {
-                m_visuals[uid].r = nr;
-                m_visuals[uid].g = ng;
-                m_visuals[uid].b = nb;
-                m_visuals[uid].size = nsize;
-                m_visuals[uid].descr = desc.str();
-            }
-            if (m_anim)
-            {
-                m_anim->UpdateNodeColor(ctx.uavs.Get(uid), nr, ng, nb);
-                m_anim->UpdateNodeSize(ctx.uavs.Get(uid), nsize, nsize);
-                m_anim->UpdateNodeDescription(ctx.uavs.Get(uid), desc.str());
+                SetNodeVisual(ctx, uid, 0, 120, 255, 4.0, desc.str());
             }
         }
 
-        // Update GCS / Sink appearance based on ML Socket feedback
         if (ctx.sinkId < m_visuals.size())
         {
             m_visuals[ctx.sinkId].mlProb = topProb;
@@ -1140,58 +1072,34 @@ class LiveNetAnimController
             sdesc << "GCS [" << (anyConfirmed ? "CONFIRMED DoS" : "SUSPECT DoS")
                   << ": UAV-" << detectedUav << " p=" << std::fixed << std::setprecision(2)
                   << topProb << "]";
-            const uint8_t sr = anyConfirmed ? 180 : 255;
-            const uint8_t sg = anyConfirmed ? 0 : 180;
-            const uint8_t sb = anyConfirmed ? 255 : 0;
-            const double ssize = anyConfirmed ? 6.5 : 6.0;
-            if (ctx.sinkId < m_visuals.size())
-            {
-                m_visuals[ctx.sinkId].r = sr;
-                m_visuals[ctx.sinkId].g = sg;
-                m_visuals[ctx.sinkId].b = sb;
-                m_visuals[ctx.sinkId].size = ssize;
-                m_visuals[ctx.sinkId].descr = sdesc.str();
-            }
-            if (m_anim)
-            {
-                m_anim->UpdateNodeColor(ctx.uavs.Get(ctx.sinkId), sr, sg, sb);
-                m_anim->UpdateNodeSize(ctx.uavs.Get(ctx.sinkId), ssize, ssize);
-                m_anim->UpdateNodeDescription(ctx.uavs.Get(ctx.sinkId), sdesc.str());
-            }
+            SetNodeVisual(ctx,
+                          ctx.sinkId,
+                          anyConfirmed ? 180 : 255,
+                          anyConfirmed ? 0 : 180,
+                          anyConfirmed ? 255 : 0,
+                          anyConfirmed ? 6.5 : 6.0,
+                          sdesc.str());
         }
         else
         {
-            if (ctx.sinkId < m_visuals.size())
-            {
-                m_visuals[ctx.sinkId].r = 0;
-                m_visuals[ctx.sinkId].g = 200;
-                m_visuals[ctx.sinkId].b = 80;
-                m_visuals[ctx.sinkId].size = 5.0;
-                m_visuals[ctx.sinkId].descr = "GCS/Sink [Healthy]";
-            }
-            if (m_anim)
-            {
-                m_anim->UpdateNodeColor(ctx.uavs.Get(ctx.sinkId), 0, 200, 80);
-                m_anim->UpdateNodeSize(ctx.uavs.Get(ctx.sinkId), 5.0, 5.0);
-                m_anim->UpdateNodeDescription(ctx.uavs.Get(ctx.sinkId), "GCS/Sink [Healthy]");
-            }
+            SetNodeVisual(ctx, ctx.sinkId, 0, 200, 80, 5.0, "GCS/Sink [Healthy]");
         }
 
         const double nowS = Simulator::Now().GetSeconds();
         std::ostringstream st;
-        st << std::fixed << std::setprecision(3) << "LIVE [" << m_scenarioLabel
-           << "] t=" << static_cast<int>(std::round(nowS)) << "s | ML max_p=" << topProb
+        st << std::fixed << std::setprecision(3) << "[" << m_scenarioLabel
+           << "] t=" << static_cast<int>(std::round(nowS)) << "s | max_p=" << topProb
            << (anyConfirmed ? (" | CONFIRMED DoS (UAV-" + std::to_string(detectedUav) + ")")
                             : (detectedUav >= 0
                                    ? (" | SUSPECT (UAV-" + std::to_string(detectedUav) + ")")
                                    : " | Normal"));
         m_lastStatus = st.str();
 
-        if (m_liveTcp.IsConnected())
+        if (m_streamTcp.IsConnected())
         {
             std::ostringstream oss;
             oss << std::fixed << std::setprecision(4)
-                << "{\"type\":\"live_node\",\"t\":" << nowS
+                << "{\"type\":\"node\",\"t\":" << nowS
                 << ",\"status\":\"" << JsonEscape(m_lastStatus) << "\",\"nodes\":[";
             for (uint32_t i = 0; i < ctx.uavs.GetN(); ++i)
             {
@@ -1211,22 +1119,22 @@ class LiveNetAnimController
                     << ",\"energy\":" << m_visuals[i].energyJ << "}";
             }
             oss << "]}";
-            m_liveTcp.SendLine(oss.str());
+            m_streamTcp.SendLine(oss.str());
         }
     }
 
-    void EmitLiveTick(const FanetContext& ctx,
-                      const FanetWindowMonitor& winMon,
-                      double t,
-                      int32_t activeAttackerId)
+    void EmitTick(const FanetContext& ctx,
+                  const WindowCollector& collector,
+                  double t,
+                  int32_t activeAttackerId)
     {
-        if (!m_liveTcp.IsConnected())
+        if (!m_streamTcp.IsConnected())
         {
             return;
         }
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(3)
-            << "{\"type\":\"live_tick\",\"t\":" << t
+            << "{\"type\":\"tick\",\"t\":" << t
             << ",\"status\":\"" << JsonEscape(m_lastStatus) << "\",\"nodes\":[";
         for (uint32_t i = 0; i < ctx.uavs.GetN(); ++i)
         {
@@ -1236,16 +1144,13 @@ class LiveNetAnimController
             }
             const Ptr<MobilityModel> mob = ctx.uavs.Get(i)->GetObject<MobilityModel>();
             const Vector pos = mob ? mob->GetPosition() : Vector(0.0, 0.0, 30.0);
-            const double curEnergy =
-                (i < ctx.energySources.size() && ctx.energySources[i])
-                    ? ctx.energySources[i]->GetRemainingEnergy()
-                    : 0.0;
             const uint32_t curRx = (i < ctx.sinkId && t >= 5.0 && t <= 25.0)
-                                       ? std::max(m_visuals[i].rxPkts, winMon.GetCurrentRxCount(i))
+                                       ? std::max(m_visuals[i].rxPkts, collector.CurrentRxCount(i))
                                        : m_visuals[i].rxPkts;
-            const uint32_t curDrop = (i < ctx.sinkId && t >= 5.0 && t <= 25.0)
-                                         ? std::max(m_visuals[i].macDrops, winMon.GetCurrentMacDropCount(i))
-                                         : m_visuals[i].macDrops;
+            const uint32_t curDrop =
+                (i < ctx.sinkId && t >= 5.0 && t <= 25.0)
+                    ? std::max(m_visuals[i].macDrops, collector.CurrentMacDrops(i))
+                    : m_visuals[i].macDrops;
             oss << "{\"id\":" << i << ",\"x\":" << pos.x << ",\"y\":" << pos.y
                 << ",\"r\":" << static_cast<int>(m_visuals[i].r)
                 << ",\"g\":" << static_cast<int>(m_visuals[i].g)
@@ -1255,7 +1160,7 @@ class LiveNetAnimController
                 << ",\"rx\":" << curRx
                 << ",\"drop\":" << curDrop
                 << ",\"p\":" << m_visuals[i].mlProb
-                << ",\"energy\":" << curEnergy << "}";
+                << ",\"energy\":" << collector.CurrentEnergyJ(i) << "}";
         }
         oss << "],\"beams\":[";
         const bool trafficActive = (t >= 1.0 && t <= 4.0) || (t >= 5.0 && t <= 25.05);
@@ -1292,10 +1197,34 @@ class LiveNetAnimController
             }
         }
         oss << "]}";
-        m_liveTcp.SendLine(oss.str());
+        m_streamTcp.SendLine(oss.str());
     }
 
   private:
+    void SetNodeVisual(const FanetContext& ctx,
+                       uint32_t id,
+                       uint8_t r,
+                       uint8_t g,
+                       uint8_t b,
+                       double size,
+                       const std::string& descr)
+    {
+        if (id < m_visuals.size())
+        {
+            m_visuals[id].r = r;
+            m_visuals[id].g = g;
+            m_visuals[id].b = b;
+            m_visuals[id].size = size;
+            m_visuals[id].descr = descr;
+        }
+        if (m_anim)
+        {
+            m_anim->UpdateNodeColor(ctx.uavs.Get(id), r, g, b);
+            m_anim->UpdateNodeSize(ctx.uavs.Get(id), size, size);
+            m_anim->UpdateNodeDescription(ctx.uavs.Get(id), descr);
+        }
+    }
+
     struct NodeVisualState
     {
         uint8_t r = 0;
@@ -1310,7 +1239,7 @@ class LiveNetAnimController
     };
 
     AnimationInterface* m_anim = nullptr;
-    TcpJsonClient m_liveTcp;
+    TcpClient m_streamTcp;
     std::string m_scenarioLabel;
     std::string m_lastStatus;
     std::vector<NodeVisualState> m_visuals;
@@ -1319,98 +1248,6 @@ class LiveNetAnimController
     uint32_t m_dropCounterId = 0;
 };
 
-// Launches ~/TL0810/netanim/NetAnim detached in WSLg with the generated XML trace auto-loaded.
-inline bool
-LaunchNetAnimDetached(const std::string& xmlPath, bool autoPlay = true)
-{
-    const char* display = std::getenv("DISPLAY");
-    const char* home = std::getenv("HOME");
-    if (!display || display[0] == '\0' || !home || home[0] == '\0')
-    {
-        return false;
-    }
-
-    const std::string netanimBin = std::string(home) + "/TL0810/netanim/NetAnim";
-    if (::access(netanimBin.c_str(), X_OK) != 0 || ::access(xmlPath.c_str(), R_OK) != 0)
-    {
-        return false;
-    }
-
-    const char* user = std::getenv("USER");
-    const std::string runtimeDir = std::string("/tmp/rt-") + (user && user[0] ? user : "ns3");
-    ::mkdir(runtimeDir.c_str(), 0700);
-    ::chmod(runtimeDir.c_str(), 0700);
-
-    const pid_t pid1 = ::fork();
-    if (pid1 < 0)
-    {
-        return false;
-    }
-    if (pid1 == 0)
-    {
-        ::setsid();
-        const pid_t pid2 = ::fork();
-        if (pid2 < 0)
-        {
-            ::_exit(127);
-        }
-        if (pid2 > 0)
-        {
-            ::_exit(0);
-        }
-
-        const int devnull = ::open("/dev/null", O_RDONLY);
-        if (devnull >= 0)
-        {
-            ::dup2(devnull, STDIN_FILENO);
-            if (devnull > STDERR_FILENO)
-            {
-                ::close(devnull);
-            }
-        }
-        const int logfd = ::open("/tmp/netanim-launch.log", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (logfd >= 0)
-        {
-            ::dup2(logfd, STDOUT_FILENO);
-            ::dup2(logfd, STDERR_FILENO);
-            if (logfd > STDERR_FILENO)
-            {
-                ::close(logfd);
-            }
-        }
-
-        ::setenv("QT_QPA_PLATFORM", "xcb", 1);
-        ::setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
-        ::setenv("XDG_RUNTIME_DIR", runtimeDir.c_str(), 1);
-
-        if (autoPlay)
-        {
-            char* const argvExec[] = {
-                const_cast<char*>(netanimBin.c_str()),
-                const_cast<char*>(xmlPath.c_str()),
-                const_cast<char*>("--play"),
-                nullptr,
-            };
-            ::execv(netanimBin.c_str(), argvExec);
-        }
-        else
-        {
-            char* const argvExec[] = {
-                const_cast<char*>(netanimBin.c_str()),
-                const_cast<char*>(xmlPath.c_str()),
-                nullptr,
-            };
-            ::execv(netanimBin.c_str(), argvExec);
-        }
-        ::_exit(127);
-    }
-
-    int status = 0;
-    ::waitpid(pid1, &status, 0);
-    return true;
-}
-
-// Exports 23-column UAVIDS-2025 compatible CSV from FlowMonitor.
 inline uint32_t
 ExportFlowMonitorCsv(const std::string& csvPath,
                      Ptr<FlowMonitor> monitor,
@@ -1477,7 +1314,7 @@ ExportFlowMonitorCsv(const std::string& csvPath,
             {
                 label = inPhase ? attackLabel : "Normal Traffic";
             }
-            else // source-based labeling (DECISIONS 2026-11-07)
+            else
             {
                 label = (inPhase && tuple.sourceAddress == attackerIp) ? attackLabel
                                                                        : "Normal Traffic";
@@ -1500,4 +1337,4 @@ ExportFlowMonitorCsv(const std::string& csvPath,
 
 } // namespace lt_live
 
-#endif // LT_LIVE_SOCKET_COMMON_H
+#endif // LT_LIVE_COMMON_H
